@@ -1,110 +1,127 @@
-# Phase 1 architecture
+# Architecture through Phase 2
 
-## Implemented flow
+This remains a local modular monolith. The supported launcher binds one Uvicorn
+process to 127.0.0.1. No accounts, cloud services, jobs, or frontend were introduced.
 
-`python -m neurosignal_lab` (or `neurosignal-lab`) calls `cli.main`:
+## Implemented flow and boundaries
 
-1. Read and validate operational settings.
-2. Configure application/Uvicorn console logging.
-3. Construct a fresh FastAPI application.
-4. Serve it on loopback with one Uvicorn process.
+Local CLI import → application service → generic EDF inspection → optional explicit
+EEGMMIDB interpretation → managed content file + SQLite metadata.
 
-The API exposes `GET /api/v1/health` and `/openapi.json`. Health returns the installed
-distribution version, making package installation part of the runtime contract.
-No files, database, workspace directory, or global application are created on import.
+Read-only HTTP request → API → service → catalog → ordinary JSON metadata.
 
-## Responsibilities
-
-| File/module | Purpose |
+| Module | Responsibility |
 | --- | --- |
-| `config.py` | Immutable operational settings and safe configuration errors; standard library only |
-| `logging_config.py` | Console logging setup, invoked by the launcher only |
-| `cli.py` | Composition boundary that connects settings, logging, API, and server |
-| `__main__.py` | Enables the Python module launch command |
-| `api/app.py` | Application factory, lifespan logs, request IDs, health response |
-| `api/errors.py` | HTTP, validation, and unexpected-error translation |
+| `cli.py`, `__main__.py` | Server launch; explicit local import and snapshot commands |
+| `config.py` | Standard-library immutable operational settings; no scientific choices |
+| `logging_config.py` | Console logging setup, only at launch |
+| `api/app.py`, `api/errors.py` | HTTP validation, read-only routes, host checks, request IDs, safe errors |
+| `domain.py` | Frozen dataclasses for channels, annotations, findings, metadata, provenance and dataset identity |
+| `ingestion/edf.py` | Generic bounded header/TAL inspection and lazy MNE validation |
+| `datasets/eegmmidb.py` | Filename identity and documented candidate-run interpretation |
+| `services.py` | Staging, copying, hashing, scientific calls, imports and dataset versions |
+| `storage.py` | Contained managed paths and parameterized sqlite3 persistence |
+| `scripts/audit_eegmmidb.py` | Explicit offline six-file audit and fresh-process resource probes |
 
-The factory intentionally does not configure logging: tests and future embedding
-callers own their logging setup. The documented launcher supplies operational
-settings; directly invoking Uvicorn bypasses the launcher's loopback/settings policy.
+Scientific/data contracts depend on neither HTTP nor SQL. Generic ingestion cannot
+import dataset interpretation. API routes cannot directly import ingestion, dataset
+interpretation or storage; they call services. Storage does not import services.
+Only the actual root `cli.py` may compose web and other layers. AST tests check all
+package source plus focused permitted/forbidden examples. These are guardrails, not
+proof against intentionally hidden dynamic imports. No future scientific packages,
+plugin registries or database model framework were added.
 
-## Boundaries
+Factories and imports create no files and do not configure logging. Catalog reads
+use read-only SQLite connections; absent catalogs return empty lists/404 without
+creation. Synchronous catalog routes run in FastAPI's thread pool. Imports are local
+synchronous commands, one file at a time; there is no HTTP upload endpoint.
 
-Configuration and logging depend only on the standard library. Web framework types
-remain inside `api/`, except for the launcher which starts the web server. Future
-scientific modules must not import API/services/storage, FastAPI/Starlette, SQL, or
-database models. Storage may import sqlite3; API code may import web dependencies.
-Only the root `cli.py` has the launcher exemption. Nested files with the same name
-remain subject to their layer's rules. Static checks apply to actual package files;
-in-memory source snippets test permitted and forbidden dependencies without creating
-placeholder scientific/storage modules. These are guardrails, not proof against
-arbitrary dynamic imports or indirect dependency chains.
+## Minimal persistent model
 
-There is deliberately no scientific core implementation yet. There are no empty
-`processing`, `ml`, `services`, or `storage` packages. A standard-library-only
-subprocess test also verifies that non-web foundations import without site packages.
+Three tables, schema `PRAGMA user_version=1`:
 
-## Errors and observability
+- `recordings(id, sha256, document)`: one immutable import document containing provenance,
+  metadata, findings and optional dataset interpretation.
+- `dataset_versions(id, document)`: a frozen named selection, UTC creation time, schema
+  version, member IDs/content hashes and canonical manifest hash.
+- `version_recordings(version_id, recording_id)`: membership with foreign keys and a
+  unique pair. A version contains many imports; an import can belong to many versions.
 
-Every HTTP request receives a server-generated ID. Known HTTP errors use generic
-status phrases and retain protocol headers such as `Allow` for 405 responses.
-Validation failures return `invalid_request`; unexpected failures return
-`internal_error`. Error envelopes contain `code`, `message`, and `request_id`.
-No exception details or submitted values are echoed. The application owns request
-outcomes: normal responses are logged in middleware, while unexpected failures are
-logged as 500 outcomes by the exception handler. Uvicorn owns the traceback after
-Starlette re-raises the exception; a Python 3.11 exception note carries the request ID
-into that traceback. The application does not emit a second traceback. An embedding
-caller using another ASGI server must retain that server's exception diagnostics.
-There are no deliberate failure/debug routes in the actual application; tests add
-temporary routes to exercise handlers, including through the real launcher/Uvicorn.
+No separate mutable Dataset table is needed yet. A dataset name labels a selection;
+EEGMMIDB's upstream `source_version=1.0.0` differs from an application snapshot ID.
+No experiment, model, metric, epoch or feature tables exist. Small typed metadata is
+serialized as JSON; arrays never enter SQLite.
 
-Starlette TrustedHostMiddleware accepts only `127.0.0.1` and `localhost`, with an
-optional port. Request identification wraps host validation, so rejected hosts still
-receive a request ID and outcome log. These early rejections use Starlette's safe
-plain-text 400 response rather than the routing layer's JSON error envelope.
-There is no wildcard, LAN address, IPv6 listener, or test-only hostname allowance.
-Browser-origin policy remains a requirement before state-changing endpoints are
-introduced. Host checks do not implement that policy or replace authentication.
+Each import receives a UUID. Re-imports retain separate provenance but share a blob
+when SHA-256 hashes match. Filenames/import events differ from byte identity. Future
+leakage checks must detect duplicate content across imports; duplicate import IDs
+are rejected within a snapshot. Versions never acquire new imports automatically.
+Snapshot membership and foreign keys are committed in one transaction.
+Initial schema creation and schema-version assignment use a separate atomic
+transaction, committed before the first catalog operation. Interrupted initialization
+can retry normally; a later failed insert cannot remove the initialized schema.
 
-The minimal endpoint has no user input to validate. Field-level validation details
-and richer domain errors will be designed when actual operations need them.
+## Filesystem and failures
 
-## Persistence and resources
+```text
+workspace/                           # ignored local state
+  recordings/eegmmidb/1.0.0/          # approved originals, manifest, acquisition.json
+  recordings/managed/<sha256>.edf     # content-addressed managed copies
+  temporary/                         # staging, cleaned on normal success/failure
+  catalog.sqlite3                    # metadata catalog
+  artifacts/phase2-audit.json         # audit, software/code provenance and resources
+```
 
-No Phase 1 behavior needs persistence, so there is no SQLite connection, table,
-migration, repository class, or workspace initialization. This follows the approved
-requirement to implement only genuinely needed storage foundations. Git exclusions
-protect the planned local workspace. File/path/resource policies and measurements
-belong to ingestion and later scientific operations, not arbitrary Phase 1 caps.
+Imports copy the source to staging, verify an optional published checksum, check
+that the source has not changed, inspect the staged copy, then publish metadata.
+A hard link from completed staging publishes the managed copy without overwriting
+an existing target. Removing the staging name leaves the managed file intact.
+The original source is never hard-linked or modified. Managed storage must support
+hard links (tested on NTFS); unsupported filesystems fail instead of overwriting.
+Existing blobs are rehashed before reuse.
 
-## Testing strategy
+Managed components are internally generated. Traversal, absolute components,
+symlinks and junctions are rejected. CLI source paths are trusted local-user input;
+HTTP never accepts them. SQL parameters prevent IDs becoming query text. The owner-
+controlled workspace is not a multi-user security boundary. Concurrent malicious
+filesystem replacement is outside this local single-user design.
 
-- Configuration defaults, overrides, validation, and no import-time environment reads.
-- Real FastAPI requests: health, schema, 404/405, safe 422/500, request IDs, lifecycle.
-- A real Uvicorn subprocess: startup, installed package import, host rejection, safe
-  failure responses, one correlated traceback, and safe failure for invalid settings.
-  Port selection retries only address-in-use failures (three attempts total); tests
-  wait for their own child's bind/startup message before making requests. A small
-  selection race remains. Process termination is cleanup, not proof of graceful
-  shutdown. Lifespan events are separately tested in process.
-- Static import boundaries and a no-site-packages import check.
-- Git-ignore checks for representative generated/private paths.
+Immutability is an application contract: there are no update/delete operations, but
+the filesystem owner can alter files/SQLite manually. Back up catalog and recordings
+together. A crash between file publication and database commit can leave an unreferenced
+blob, but cannot commit a reference to an unpublished file in that sequence. A hard
+process kill can leave staging files. Automatic garbage collection/recovery and migration
+machinery are absent. Budgets are not a guarantee against disk exhaustion.
 
-## Important concepts
+## HTTP and diagnostics
 
-- **Package versus distribution:** import `neurosignal_lab`; install `neurosignal-lab`.
-- **Application factory:** `create_app()` builds an independent app for each caller.
-- **Composition boundary:** the launcher wires parts together; scientific functions
-  will not need to know how a web server is started.
-- **Immutable settings:** one validated settings object is used for a launch.
-- **Operational versus scientific configuration:** a port/log level changes execution,
-  whereas later filtering/splitting settings change scientific meaning and provenance.
-- **Integration tests:** the startup test runs the actual server, complementing tests
-  that call the API in process.
+Routes: `GET /api/v1/health`, `GET /api/v1/recordings`,
+`GET /api/v1/recordings/{recording_id}`, `GET /api/v1/dataset-versions/{version_id}`,
+and `/openapi.json`. No browser-accessible writes or CORS permission grants exist.
+A browser-origin/write-request policy remains required **before** adding write routes.
+Host validation alone would not satisfy that requirement.
 
-## Phase boundary
+TrustedHostMiddleware permits only localhost/127.0.0.1 with optional ports. The outer
+middleware assigns request IDs and logs outcomes, including rejected hosts. HTTP
+errors preserve protocol headers with generic messages; validation gives safe 422
+responses. Uvicorn owns unexpected tracebacks; the app logs one 500 outcome. An
+exception note correlates the traceback with the response. Traces never appear in
+API responses. Outcome logs omit paths, queries and bodies. MNE warnings remain
+metadata findings with private staging paths removed.
+MNE uses WARNING verbosity so Python warnings reach the collector without INFO
+chatter. Expected reader parsing errors preserve their causes; arbitrary programming
+errors are not reclassified as malformed recordings. Expected workspace/catalog and
+file failures produce safe CLI errors (exit 2). DEBUG logging emits the local exception
+chain once for diagnosis. Unexpected defects remain visible. The existing API 500
+envelope and Uvicorn traceback ownership are unchanged.
 
-EDF ingestion, dataset interpretation, visualization, processing, spectra, features,
-ML, evaluation, tracking, and the final database schema are not implemented. Phase 2
-requires the user's separate authorization. See the permanent rules in `AGENTS.md`.
+## Verification and phase boundary
+
+Tests combine synthetic binary EDF files, actual MNE reads, real SQLite/filesystem
+transactions, CLI subprocesses, HTTP tests, a real Uvicorn server and six optional
+local-data checks. No test downloads anything. The real-server test retains Phase 1's
+small port-selection race with bounded retry. Process cleanup does not establish
+graceful Ctrl+C behavior; lifespan events are tested separately.
+
+See `phase-2-methodology.md` for format limitations, unknowns and resource budgets,
+and `phase-2-audit.md` for evidence. No Phase 3+ functionality is implemented.

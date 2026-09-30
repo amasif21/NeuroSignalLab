@@ -50,6 +50,10 @@ def dependency_allowed(relative, module):
         return False
     if layer == "storage" and local in {"services", "experiments", "__main__"}:
         return False
+    if layer == "ingestion" and local == "datasets":
+        return False
+    if layer == "api" and local in {"storage", "ingestion", "datasets"}:
+        return False
     return True
 
 
@@ -68,6 +72,9 @@ def test_repository_dependencies_respect_layers():
     ("services/importing.py", "from neurosignal_lab.storage import recordings"),
     ("cli.py", "import uvicorn\nfrom neurosignal_lab.api.app import create_app"),
     ("__main__.py", "from neurosignal_lab.cli import main"),
+    ("ingestion/edf.py", "import mne\nfrom neurosignal_lab.domain import Channel"),
+    ("datasets/eegmmidb.py", "from neurosignal_lab.domain import DatasetIdentity"),
+    ("api/app.py", "from neurosignal_lab.services import RecordingService"),
 ])
 def test_permitted_dependencies(path, source):
     relative = Path(path)
@@ -93,6 +100,9 @@ def test_permitted_dependencies(path, source):
     ("storage/cli.py", "from neurosignal_lab.api.app import create_app"),
     ("features/power.py", "from ..cli import main"),
     ("features/power.py", "from ..__main__ import main"),
+    ("ingestion/edf.py", "from neurosignal_lab.datasets.eegmmidb import interpret"),
+    ("api/app.py", "from neurosignal_lab.ingestion.edf import inspect_edf"),
+    ("api/app.py", "from neurosignal_lab.storage import Catalog"),
 ])
 def test_forbidden_dependencies(path, source):
     # Parse snippets in memory; no hypothetical application modules are created.

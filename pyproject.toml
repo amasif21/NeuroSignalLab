@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "neurosignal-lab"
 version = "0.1.0"
-description = "Local educational and research EEG workbench — Phase 1 foundation"
+description = "Local educational and research EEG workbench — EDF ingestion and provenance"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,12 +13,14 @@ dependencies = [
     "pydantic>=2.9,<3",
     "starlette>=1.7,<2",
     "uvicorn>=0.30,<1",
+    "mne>=1.13.2,<2",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8,<10",
     "httpx2>=2.13,<3",
+    "psutil>=7,<8",
 ]
 
 [project.scripts]
@@ -30,4 +32,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib -ra"
-markers = ["integration: starts a real local server or subprocess"]
+markers = [
+    "integration: starts a real local server or subprocess",
+    "real_data: uses only the six locally approved EEGMMIDB recordings; never downloads",
+]

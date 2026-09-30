@@ -1,7 +1,7 @@
 # NeuroSignal Lab
 
 A research-oriented EEG signal-processing and machine-learning workbench under
-development. **Only Phase 1 (application foundations) exists.** This is educational
+development. **Phases 1 and 2 (foundations, EDF ingestion and provenance) exist.** This is educational
 and research software, not a clinical diagnostic system or medical device.
 
 ## Current capabilities
@@ -10,15 +10,19 @@ and research software, not a clinical diagnostic system or medical device.
 - A health endpoint and machine-readable OpenAPI schema.
 - Validated port/log settings, console logging, request IDs, and safe API errors.
 - Automated configuration, API, architecture, and real-server startup tests.
+- Local EDF/continuous EDF+ ingestion and source-preserving metadata inspection.
+- Separate EEGMMIDB participant/acquisition-run interpretation.
+- SHA-256 verification, managed copies, SQLite metadata and immutable selection snapshots.
+- Read-only recording/version APIs and an offline six-file audit.
 
-There is no EEG import, database, recording workspace, scientific processing,
+There is no scientific processing, epoch construction,
 visualization, PSD/FFT, features, ML, evaluation, or experiment tracking yet.
 The planned first case study is EEGMMIDB left/right fist motor imagery across
-unseen participants, pending actual-file validation and methodological approval.
+unseen participants remains provisional. Six files were inspected; full-cohort validation and later methodological approval remain outstanding.
 
 ## Development setup (Windows PowerShell)
 
-Use Python 3.11 or newer. Phase 1 is verified on Python 3.11; newer interpreters
+Use Python 3.11 or newer. This phase is verified on Python 3.11; newer interpreters
 are allowed by package metadata but are not claimed to have been tested.
 From the repository root:
 
@@ -34,13 +38,16 @@ Always use the virtual environment's Python for subsequent commands.
 
 `-e` installs the package in editable mode: edits under `src/` are reflected in
 the installed package. `[dev]` adds pytest and HTTPX2 (the current Starlette test-client
-dependency). The constraints file records the exact dependency versions verified
+dependency), and psutil for resource measurements. The constraints file records the exact dependency versions verified
 for this phase. It is a Windows/Python 3.11 environment snapshot, not a universal
 cross-platform lock or a hash-verified supply-chain lock.
 
 The runtime dependencies are FastAPI, Pydantic/Starlette (directly used by the API),
-and Uvicorn (the HTTP server). Scientific libraries will be added when used by an
-authorized phase. SQLite needs no external package, and no database is created yet.
+Uvicorn (the HTTP server), and MNE (EDF reading). MNE brings its required scientific
+dependencies, including NumPy/SciPy and matplotlib; no plotting feature is implemented.
+SQLite uses the standard library. Keep build isolation enabled: the documented
+installation obtains the required build backend independently of an old setuptools
+bundled in a new virtual environment.
 
 ## Run locally
 
@@ -55,7 +62,7 @@ HTTP hostnames are restricted to `127.0.0.1` and `localhost` (with an optional p
 Other hosts receive Starlette's plain-text 400 response and a request ID header.
 This is hostname validation, not authentication or browser-origin validation.
 An origin policy must be designed before state-changing endpoints are introduced;
-none are implemented in Phase 1.
+none are implemented in Phase 2. Imports and version creation use the local CLI.
 
 Open <http://127.0.0.1:8000/api/v1/health> or query it:
 
@@ -80,6 +87,9 @@ remote CDN dependencies. API requests require no internet access after installat
 | --- | --- | --- |
 | `NEUROSIGNAL_PORT` | `8000` | Integer 1–65535 |
 | `NEUROSIGNAL_LOG_LEVEL` | `INFO` | DEBUG, INFO, WARNING, ERROR, CRITICAL; case insensitive |
+| `NEUROSIGNAL_WORKSPACE` | `workspace` relative to launch directory | Trusted local directory; use an absolute path when launching elsewhere |
+| `NEUROSIGNAL_MAX_FILE_BYTES` | `16777216` (16 MiB) | Positive integer |
+| `NEUROSIGNAL_MAX_DECODED_BYTES` | `134217728` (128 MiB) | Positive integer; array estimate, not a process RAM guarantee |
 
 ```powershell
 $env:NEUROSIGNAL_PORT = "8001"
@@ -117,21 +127,88 @@ port-selection race remains; repeated contention produces an explicit test failu
 Tests terminate their own processes afterward; that cleanup does not verify graceful
 Ctrl+C shutdown. The in-process lifespan test covers application lifecycle events.
 The real-server error test verifies a single traceback and correlated 500 outcome.
-The suite does not
-download datasets, create a project database, or require internet access. pytest
-uses temporary directories for subprocess diagnostics and its ordinary cache.
+The suite never downloads data or modifies the project catalog. Synthetic EDFs and
+test databases use temporary directories. Six optional real-data tests use the
+approved local files and explicitly skip when absent. Run without those fixtures
+using `python -m pytest -m "not real_data"`; nothing is fetched. The full suite also
+covers calibration, annotation timing, malformed files, checksums, persistence,
+contained paths, run-aware interpretation, and CLI/API behavior.
 
 ## Architecture and project hygiene
 
-See [the Phase 1 architecture](docs/architecture.md),
+See [the current architecture](docs/architecture.md),
 [Phase 0 decisions](docs/decisions/phase-0.md), and
 [permanent contributor rules](AGENTS.md).
 
 Keep local recordings, artifacts, databases, and temporary data under `workspace/`
-when those features arrive. It is ignored, along with environments, caches, database
+as implemented in Phase 2. It is ignored, along with environments, caches, database
 sidecars, common EEG/numerical files, and private configuration. `.gitignore` cannot
 protect already tracked files or secrets in arbitrary filenames: inspect `git status`
 and any staged diff before committing. Deliberately adding future test data requires
 a small fixture, documented provenance/license, and an explicit ignore-rule exception.
 
-No later phase is authorized merely by completing Phase 1.
+No later phase is authorized merely by completing Phase 2.
+
+
+## Import and inspect a recording
+
+The CLI accepts a local source path; the API does not. Sources are never rewritten.
+Run from the repository root or set an absolute `NEUROSIGNAL_WORKSPACE` consistently.
+
+```powershell
+.\.venv\Scripts\python.exe -m neurosignal_lab import-edf path\to\recording.edf
+```
+
+For an already acquired, approved EEGMMIDB recording:
+
+```powershell
+.\.venv\Scripts\python.exe -m neurosignal_lab import-edf `
+  workspace\recordings\eegmmidb\1.0.0\S001\S001R04.edf `
+  --dataset eegmmidb `
+  --source-reference https://physionet.org/files/eegmmidb/1.0.0/S001/S001R04.edf `
+  --manifest workspace\recordings\eegmmidb\1.0.0\SHA256SUMS.txt `
+  --manifest-entry S001/S001R04.edf `
+  --manifest-reference https://physionet.org/files/eegmmidb/1.0.0/SHA256SUMS.txt
+```
+
+The JSON result contains an import `recording_id`, checksum, metadata, findings and
+optional dataset interpretation. Without `--dataset`, generic EDF inspection never
+assigns T1/T2 task meanings. Generic imports without a manifest keep `published_sha256`
+null. EEGMMIDB interpretation requires the published manifest and a selected entry
+matching the canonical participant/run filename. Renaming a file cannot substitute
+another participant/run: both the entry and its expected bytes must agree. New import
+provenance retains the matched manifest entry exactly, including a leading `./` if present.
+The manifest remains a trusted local input, not a cryptographically signed assertion.
+
+Freeze a local dataset selection using the returned import IDs:
+
+```powershell
+.\.venv\Scripts\python.exe -m neurosignal_lab create-version "development sample" RECORDING_ID_1 RECORDING_ID_2
+```
+
+Start the server and inspect:
+
+- `GET /api/v1/recordings?limit=100&offset=0` — bounded list of IDs/checksums.
+- `GET /api/v1/recordings/{recording_id}` — metadata/provenance, including findings.
+- `GET /api/v1/dataset-versions/{version_id}` — frozen selection and manifest hash.
+
+There are no upload, source-path, raw-signal, editing or deletion HTTP endpoints.
+Reading an empty catalog creates no workspace/database. Imports create storage lazily.
+
+## Reproduce the Phase 2 audit
+
+Only after the six approved files and published manifest are present locally:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\audit_eegmmidb.py
+```
+
+This verifies all six hashes, imports one recording at a time, freezes a selection,
+runs separate-process resource probes and writes `workspace/artifacts/phase2-audit.json`.
+It never downloads anything. Each rerun creates new import IDs and a new version;
+identical bytes share managed storage. The JSON report is replaced with the latest
+audit; archive it yourself if retaining multiple measurement runs.
+
+Real recordings are outside Git. Keep originals, `acquisition.json` and the manifest
+under the ignored workspace. See [scientific assumptions and learning notes](docs/phase-2-methodology.md)
+and [the six-file audit and attribution](docs/phase-2-audit.md).

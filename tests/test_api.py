@@ -7,11 +7,12 @@ from fastapi.testclient import TestClient
 import pytest
 
 from neurosignal_lab.api.app import create_app
+from neurosignal_lab.config import Settings
 
 
 @pytest.fixture
-def app():
-    return create_app()
+def app(tmp_path):
+    return create_app(Settings(workspace=tmp_path / "workspace"))
 
 
 def assert_error(response, status, code):
@@ -32,7 +33,7 @@ def test_health_and_lifespan(app, caplog):
             "status": "ok", "name": "NeuroSignal Lab", "version": version("neurosignal-lab")
         }
         assert response.status_code == 200
-        assert "starting (Phase 1)" in caplog.text
+        assert "starting (Phase 2)" in caplog.text
         assert "NeuroSignal Lab stopped" in caplog.text
         assert response.headers["x-request-id"] in caplog.text
 
@@ -50,11 +51,14 @@ def test_only_current_capability_is_documented(app):
     with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.get("/openapi.json")
     assert response.status_code == 200
-    assert set(response.json()["paths"]) == {"/api/v1/health"}
+    assert set(response.json()["paths"]) == {
+        "/api/v1/health", "/api/v1/recordings", "/api/v1/recordings/{recording_id}",
+        "/api/v1/dataset-versions/{version_id}",
+    }
     assert response.json()["info"]["version"] == version("neurosignal-lab")
 
 
-@pytest.mark.parametrize("path", ["/", "/docs", "/redoc", "/api/v1/recordings", "/missing"])
+@pytest.mark.parametrize("path", ["/", "/docs", "/redoc", "/api/v1/signals", "/missing"])
 def test_unimplemented_routes_return_safe_404(app, path):
     with TestClient(app, base_url="http://127.0.0.1") as client:
         assert_error(client.get(path), 404, "http_404")

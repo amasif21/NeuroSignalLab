@@ -46,3 +46,21 @@ def test_settings_are_immutable():
     settings = Settings()
     with pytest.raises(FrozenInstanceError):
         settings.port = 9000
+
+
+def test_workspace_and_budgets(tmp_path):
+    settings = Settings.from_env({"NEUROSIGNAL_WORKSPACE": str(tmp_path),
+                                  "NEUROSIGNAL_MAX_FILE_BYTES": "100000",
+                                  "NEUROSIGNAL_MAX_DECODED_BYTES": "200000"})
+    assert settings.workspace == tmp_path
+    assert settings.max_file_bytes == 100000
+    assert settings.max_decoded_bytes == 200000
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("NEUROSIGNAL_WORKSPACE", " "), ("NEUROSIGNAL_MAX_FILE_BYTES", "0"),
+    ("NEUROSIGNAL_MAX_FILE_BYTES", "private"), ("NEUROSIGNAL_MAX_DECODED_BYTES", "-1"),
+])
+def test_invalid_phase2_settings(name, value):
+    with pytest.raises(ConfigurationError):
+        Settings.from_env({name: value})
