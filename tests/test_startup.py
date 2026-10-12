@@ -87,7 +87,7 @@ def test_real_server_starts_from_outside_repository(tmp_path):
             assert response.code == 400
             assert response.read() == b"Invalid host header"
     logs = log_path.read_text(encoding="utf-8")
-    assert "starting (Phase 2)" in logs
+    assert "NeuroSignal Lab starting" in logs
     assert request_id in logs
     assert not (tmp_path / "workspace").exists()
 

@@ -1,0 +1,437 @@
+{
+  "scope": "Actual EEGMMIDB S001-S030 first case; not full cohort validation",
+  "audit_report": "workspace/artifacts/cohort-audits/c3b37e01de104436a996822b4be16c92.json",
+  "audit_sha256": "221b7dcc1b21e184aac42e02917bf3bac3ffff778af851e29b2c5312b9cd39aa",
+  "source_manifest_sha256": "7f5d16957d8ee7bce86cc7ccba0e5994f63f33781607eb3f838392d49311a208",
+  "protocol_sha256": "29f85032bace94462f1d7e15dd37c5fae9bd4b56d1f98f63f86d1d01518421c9",
+  "assignment": {
+    "development": [
+      "S001",
+      "S002",
+      "S003",
+      "S005",
+      "S006",
+      "S007",
+      "S011",
+      "S012",
+      "S013",
+      "S014",
+      "S015",
+      "S017",
+      "S018",
+      "S019",
+      "S020",
+      "S021",
+      "S022",
+      "S023",
+      "S025",
+      "S026",
+      "S027",
+      "S028",
+      "S029",
+      "S030"
+    ],
+    "final_test": [
+      "S004",
+      "S008",
+      "S009",
+      "S010",
+      "S016",
+      "S024"
+    ],
+    "algorithm": "sha256(seed:participant), ascending; exclude S001/S002 from test candidates",
+    "seed": "neurosignal-primary-20261007",
+    "target_test_fraction": 0.2
+  },
+  "method": {
+    "schema_version": 1,
+    "question": "Imagined left versus right fist in unseen participants",
+    "prediction_unit": "one completed known-cue trial; offline full-recording context",
+    "channels": [
+      "C3..",
+      "Cz..",
+      "C4.."
+    ],
+    "processing": {
+      "low_hz": 8,
+      "high_hz": 30,
+      "order": 4,
+      "notch_hz": null,
+      "notch_q": 30.0,
+      "target_hz": null,
+      "reference": "as_recorded"
+    },
+    "epoch": {
+      "start_seconds": 1.0,
+      "stop_seconds": 4.0
+    },
+    "features": {
+      "bands": [
+        [
+          "alpha_8_12",
+          8.0,
+          12.0
+        ],
+        [
+          "beta_13_30",
+          13.0,
+          30.0
+        ]
+      ],
+      "welch": {
+        "segment_samples": 160,
+        "overlap_samples": 80,
+        "detrend": true
+      },
+      "floor_volts_squared": 1e-24
+    },
+    "primary_metric": "participant_mean_balanced_accuracy",
+    "class_encoding": {
+      "T1": 0,
+      "T2": 1
+    },
+    "reference": "as_recorded_unknown",
+    "artifact_policy": "no amplitude-based rejection; explicit structural/time exclusions only",
+    "baseline": "DummyClassifier(strategy=prior)",
+    "candidate": {
+      "class": "StandardScaler + LogisticRegression",
+      "C": 1.0,
+      "regularization": "L2",
+      "solver": "lbfgs",
+      "class_weight": "balanced",
+      "max_iter": 1000,
+      "tol": 1e-06
+    },
+    "development_cv": {
+      "method": "GroupKFold",
+      "folds": 5,
+      "shuffle": true,
+      "seed": 20261007
+    },
+    "secondary_metrics": [
+      "pooled_balanced_accuracy",
+      "accuracy",
+      "precision_right",
+      "recall_right",
+      "f1_right",
+      "roc_auc_right",
+      "confusion_matrix_left_right"
+    ],
+    "uncertainty": "participant scores and sample SD; not an IID epoch confidence interval",
+    "hyperparameter_search": false,
+    "seed": 20261007
+  },
+  "assignment_frozen_at": "2026-10-08T22:28:55.289981+00:00",
+  "methodology_frozen_at": "2026-10-08T22:28:55.289981+00:00",
+  "development_started_at": "2026-10-08T22:29:08.186794+00:00",
+  "final_started_at": "2026-10-08T22:29:46.192354+00:00",
+  "final_finished_at": "2026-10-08T22:29:48.458771+00:00",
+  "recording_count": 90,
+  "participant_count": 30,
+  "source_bytes": 230748480,
+  "duration_seconds": 11106.0,
+  "duration_distribution": {
+    "125.0": 15,
+    "123.0": 69,
+    "124.0": 6
+  },
+  "annotation_counts": {
+    "T0": 1350,
+    "T2": 667,
+    "T1": 683
+  },
+  "development_samples": 1080,
+  "final_samples": 270,
+  "feature_count": 6,
+  "development_class_counts": {
+    "1": 534,
+    "0": 546
+  },
+  "final_class_counts": {
+    "0": 137,
+    "1": 133
+  },
+  "development_cv": {
+    "dummy_prior": {
+      "participant_mean_balanced_accuracy": 0.5,
+      "participant_sd_balanced_accuracy": 0.0,
+      "participant_scores": {
+        "S002": 0.5,
+        "S011": 0.5,
+        "S025": 0.5,
+        "S026": 0.5,
+        "S030": 0.5,
+        "S007": 0.5,
+        "S013": 0.5,
+        "S014": 0.5,
+        "S021": 0.5,
+        "S029": 0.5,
+        "S001": 0.5,
+        "S005": 0.5,
+        "S006": 0.5,
+        "S019": 0.5,
+        "S028": 0.5,
+        "S012": 0.5,
+        "S015": 0.5,
+        "S020": 0.5,
+        "S022": 0.5,
+        "S023": 0.5,
+        "S003": 0.5,
+        "S017": 0.5,
+        "S018": 0.5,
+        "S027": 0.5
+      },
+      "fold_primary_scores": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "logistic_regression": {
+      "participant_mean_balanced_accuracy": 0.5290232487922705,
+      "participant_sd_balanced_accuracy": 0.0716182345742482,
+      "participant_scores": {
+        "S002": 0.6185770750988142,
+        "S011": 0.6857707509881423,
+        "S025": 0.5039525691699605,
+        "S026": 0.45238095238095233,
+        "S030": 0.5535714285714286,
+        "S007": 0.5869565217391304,
+        "S013": 0.5691699604743083,
+        "S014": 0.45750988142292487,
+        "S021": 0.45238095238095233,
+        "S029": 0.5869565217391304,
+        "S001": 0.6373517786561265,
+        "S005": 0.47619047619047616,
+        "S006": 0.44047619047619047,
+        "S019": 0.4851778656126482,
+        "S028": 0.5345849802371542,
+        "S012": 0.6041666666666666,
+        "S015": 0.5602766798418972,
+        "S020": 0.45849802371541504,
+        "S022": 0.5009881422924901,
+        "S023": 0.5938735177865613,
+        "S003": 0.40118577075098816,
+        "S017": 0.5326086956521738,
+        "S018": 0.5128458498023716,
+        "S027": 0.491106719367589
+      },
+      "fold_primary_scores": [
+        0.5628505552418597,
+        0.5305947675512892,
+        0.5147562582345191,
+        0.5435606060606061,
+        0.48443675889328064
+      ]
+    }
+  },
+  "final_metrics": {
+    "dummy_prior": {
+      "participant_mean_balanced_accuracy": 0.5,
+      "participant_sd_balanced_accuracy": 0.0,
+      "participant_balanced_accuracy": {
+        "S004": 0.5,
+        "S008": 0.5,
+        "S009": 0.5,
+        "S010": 0.5,
+        "S016": 0.5,
+        "S024": 0.5
+      },
+      "pooled_balanced_accuracy": 0.5,
+      "accuracy": 0.5074074074074074,
+      "precision_right": 0.0,
+      "recall_right": 0.0,
+      "f1_right": 0.0,
+      "roc_auc_right": 0.5,
+      "confusion_matrix_left_right": [
+        [
+          137,
+          0
+        ],
+        [
+          133,
+          0
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "participant_mean_balanced_accuracy": 0.5870859213250518,
+      "participant_sd_balanced_accuracy": 0.07272365268193494,
+      "participant_balanced_accuracy": {
+        "S004": 0.6867588932806324,
+        "S008": 0.616600790513834,
+        "S009": 0.5625,
+        "S010": 0.6339285714285714,
+        "S016": 0.4851778656126482,
+        "S024": 0.5375494071146245
+      },
+      "pooled_balanced_accuracy": 0.5833104659458865,
+      "accuracy": 0.5814814814814815,
+      "precision_right": 0.5595238095238095,
+      "recall_right": 0.706766917293233,
+      "f1_right": 0.6245847176079734,
+      "roc_auc_right": 0.5949179518138412,
+      "confusion_matrix_left_right": [
+        [
+          63,
+          74
+        ],
+        [
+          39,
+          94
+        ]
+      ]
+    }
+  },
+  "final_coefficients": {
+    "feature_names": [
+      "C3..:log10_power_V2:alpha_8_12",
+      "C3..:log10_power_V2:beta_13_30",
+      "Cz..:log10_power_V2:alpha_8_12",
+      "Cz..:log10_power_V2:beta_13_30",
+      "C4..:log10_power_V2:alpha_8_12",
+      "C4..:log10_power_V2:beta_13_30"
+    ],
+    "coefficients_per_training_sd": [
+      -0.8299595652097134,
+      -0.8052575088570487,
+      0.5775266370649891,
+      -0.3768674785491359,
+      0.49984535706885597,
+      0.9910437583768512
+    ],
+    "intercept": 6.134283796929889e-05,
+    "training_mean": [
+      -10.397286327045915,
+      -10.163947383947304,
+      -10.374478682344018,
+      -10.184862458162455,
+      -10.493558300079641,
+      -10.236119300270872
+    ],
+    "training_scale": [
+      0.570489138421543,
+      0.5232701059885282,
+      0.5626047744089451,
+      0.5058148752011735,
+      0.5620041496939939,
+      0.506021022973519
+    ],
+    "positive_class": "right_fist_imagery",
+    "interpretation": "Conditional association in standardized log-power features; not causality or anatomical localization."
+  },
+  "dataset_snapshots": {
+    "development": "0b0b502033fe4696bb87623bf11824c2",
+    "final": "85b0111d30ac458b92465d5f0ee280c0"
+  },
+  "catalog_counts": {
+    "recordings": 102,
+    "dataset_versions": 4,
+    "version_recordings": 102
+  },
+  "managed_unique_files_verified": 90,
+  "training_warnings": [],
+  "resource_observations": [
+    {
+      "stage": "development",
+      "started_at": "2026-10-08T22:29:05.873752+00:00",
+      "returncode": 0,
+      "elapsed_seconds": 11.35306400002446,
+      "sampled_peak_rss_bytes": 160112640,
+      "sampling_interval_seconds": 0.02,
+      "scope": "fresh CLI process and children; sampled RSS",
+      "stdout": "241da1f060fe4089bc727ad033f97ee2.stdout.txt",
+      "stderr": "241da1f060fe4089bc727ad033f97ee2.stderr.txt"
+    },
+    {
+      "stage": "reproduce",
+      "started_at": "2026-10-08T22:30:06.860546+00:00",
+      "returncode": 0,
+      "elapsed_seconds": 8.218345400004182,
+      "sampled_peak_rss_bytes": 156696576,
+      "sampling_interval_seconds": 0.02,
+      "scope": "fresh CLI process and children; sampled RSS",
+      "stdout": "2657a5be6e2940a490f71f911210d291.stdout.txt",
+      "stderr": "2657a5be6e2940a490f71f911210d291.stderr.txt"
+    },
+    {
+      "stage": "prepare",
+      "started_at": "2026-10-08T22:28:50.087039+00:00",
+      "returncode": 0,
+      "elapsed_seconds": 5.406703100015875,
+      "sampled_peak_rss_bytes": 148541440,
+      "sampling_interval_seconds": 0.02,
+      "scope": "fresh CLI process and children; sampled RSS",
+      "stdout": "c5289544cc904844b57e292638436546.stdout.txt",
+      "stderr": "c5289544cc904844b57e292638436546.stderr.txt"
+    },
+    {
+      "stage": "final",
+      "started_at": "2026-10-08T22:29:43.829531+00:00",
+      "returncode": 0,
+      "elapsed_seconds": 5.100906000006944,
+      "sampled_peak_rss_bytes": 164966400,
+      "sampling_interval_seconds": 0.02,
+      "scope": "fresh CLI process and children; sampled RSS",
+      "stdout": "fd2fcc2c112843b4badacf8aa30306ee.stdout.txt",
+      "stderr": "fd2fcc2c112843b4badacf8aa30306ee.stderr.txt"
+    }
+  ],
+  "numerical_environment": {
+    "python": "3.11.1 (tags/v3.11.1:a7a450f, Dec  6 2022, 19:58:39) [MSC v.1934 64 bit (AMD64)]",
+    "packages": {
+      "numpy": "2.4.6",
+      "scipy": "1.17.1",
+      "mne": "1.13.2",
+      "scikit-learn": "1.9.1"
+    }
+  },
+  "scientific_code_sha256": {
+    "domain.py": "2bad520d70ea6d540cc65968928ac2e9c88be194c29a32ea0b30f20a9c2c506f",
+    "ingestion/edf.py": "bda84d1242432d4962bc6c598227d24dee6a921138c79f90e07c280076047c6c",
+    "datasets/eegmmidb.py": "1349cbe8e828b78dd4cce7d95fee874b3ca1042be19f083f92e5ca0b3a29a053",
+    "processing.py": "c71ee4598b85eb2eb88d8b1708a4d086b60c20074ba98a030d1f316a44cd40d0",
+    "spectral.py": "c987f4325e8dcce351a4ea1fff373725866b26f2da2242f741756daa9ad60f5a",
+    "samples.py": "bb1d2161b9f258cb2fe7382e09edb2d3e84cf9810bee1393e0e7abf56c445bd3",
+    "features.py": "cc991884df5b8e33353165334a65dab206dc617a36ac60706ebc0212557e4f14",
+    "ml.py": "f33404cf0cecc49b45f1589d506773449b48d439cbcf49b863e7b9cbad791ae3",
+    "experiments.py": "6edbc238571eddbb4fd343842a9d0985bb942ebb72fca00c8ca4d71a4eda4ff5",
+    "services.py": "73af6737bbb13eb5fb16f9e21d79acaba5e7a0e9259ec70e9e9f566c04ded5b7",
+    "storage.py": "a664530f4507f37166578e2c7b44d0b1fc4f311e94602f721c1c5c8b0e4c3a3c"
+  },
+  "artifact_sha256": {
+    "development-features.npy": "b00218ad6cdc374616480e07c57a5d166e7c1e7f9bdb7c689d5b0175f4b1326d",
+    "development.json": "7d7df1eb60e43cd5d1c4c80e957a33712dd365d3eb6032dfad834ff90493cfe9",
+    "final-access.json": "5f5a1bf7c2c556f03e10cc2d7400dbf1316eaac9b34436a504e89f84c6ffab0a",
+    "final-features.npy": "616d8bdb7e01af1e7b58feba3c96ce58478b9ed265de2474d7b18315fb54cff5",
+    "final.json": "21ca58529136623f1a977ac5d99ba2117a3d32bdbf2bd616e0228f02a5c80d84",
+    "protocol.json": "2a49fba2f79a771686668d0e788ac564b3c9779351f808fe4eaa356379d3a29b",
+    "source-checkpoint.zip": "01537f8b3ff02f0093463de56d929e9b1a236faceeb21b96c68f6fefbbc3f542"
+  },
+  "reproduction": {
+    "scope": "EDF checksums -> samples -> features -> refitted models -> predictions",
+    "verified": true,
+    "protocol_sha256": "29f85032bace94462f1d7e15dd37c5fae9bd4b56d1f98f63f86d1d01518421c9",
+    "checked_at": "2026-10-08T22:30:14.904635+00:00",
+    "features_rtol": 1e-10,
+    "features_atol": 1e-12
+  },
+  "automated_verification": {
+    "date": "2026-10-08",
+    "pytest_passed": 249,
+    "pytest_warnings": 0,
+    "pytest_skipped": 0,
+    "pytest_seconds": 27.9,
+    "pip_check": "No broken requirements found.",
+    "javascript_syntax": "passed",
+    "wheel_static_assets": 3,
+    "package_python_modules": 22,
+    "latest_visual_browser_retest": "blocked: browser-control sandbox setup refresh failure; prior-session waveform/PSD visual smoke passed"
+  },
+  "source_archive": {
+    "path": "workspace/experiments/primary/source-checkpoint.zip",
+    "purpose": "Exact execution source bytes, including line endings, plus tested dependency snapshot. Verified against final.json source hashes before archiving."
+  }
+}

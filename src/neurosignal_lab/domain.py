@@ -7,6 +7,10 @@ class IngestionError(ValueError):
     """A safe, fixed diagnostic for unsupported or invalid input."""
 
 
+class ScientificError(ValueError):
+    """An explicitly validated scientific configuration or protocol is invalid."""
+
+
 @dataclass(frozen=True)
 class ReadLimits:
     # Provisional operational budgets, not scientific inclusion criteria.

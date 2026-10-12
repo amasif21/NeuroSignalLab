@@ -24,6 +24,9 @@ def main() -> None:
     snapshot = commands.add_parser("create-version", help="Freeze an explicit recording selection.")
     snapshot.add_argument("dataset_name")
     snapshot.add_argument("recording_ids", nargs="+")
+    case = commands.add_parser("case-study", help="Explicit stages of the frozen participant-holdout case study.")
+    case.add_argument("stage", choices=["prepare", "development", "final", "reproduce"])
+    case.add_argument("--audit", type=Path)
     args = parser.parse_args()
     try:
         settings = Settings.from_env()
@@ -33,21 +36,36 @@ def main() -> None:
 
     configure_logging(settings.log_level)
     if args.command:
-        from neurosignal_lab.domain import IngestionError, ReadLimits
+        from neurosignal_lab.domain import IngestionError, ReadLimits, ScientificError
         from neurosignal_lab.services import RecordingService
         from neurosignal_lab.storage import StorageError
 
         service = RecordingService(settings.workspace, ReadLimits(
             file_bytes=settings.max_file_bytes, decoded_bytes=settings.max_decoded_bytes))
         try:
-            if args.command == "import-edf":
+            if args.command == "case-study":
+                from neurosignal_lab.experiments import PrimaryCase
+                experiment = PrimaryCase(settings.workspace)
+                if args.stage == "prepare":
+                    if args.audit is None:
+                        parser.error("case-study prepare requires --audit")
+                    result = experiment.prepare(args.audit)
+                elif args.stage == "development":
+                    result = experiment.develop()
+                    result = {"stage": result["stage"], "finished_at": result["finished_at"], "folds": len(result["folds"])}
+                elif args.stage == "final":
+                    result = experiment.final()
+                    result = {"stage": result["stage"], "metrics": {k:v["metrics"] for k,v in result["evaluation"]["models"].items()}}
+                else:
+                    result = experiment.reproduce_from_sources()
+            elif args.command == "import-edf":
                 result = asdict(service.import_edf(
                     args.source, dataset=args.dataset, source_reference=args.source_reference,
                     manifest=args.manifest, manifest_entry=args.manifest_entry,
                     manifest_reference=args.manifest_reference))
             else:
                 result = service.create_version(args.dataset_name, args.recording_ids)
-        except (IngestionError, StorageError) as exc:
+        except (IngestionError, StorageError, ScientificError) as exc:
             logging.getLogger("neurosignal_lab.cli").debug("Local command failure", exc_info=True)
             print(f"Import/catalog error: {exc}", file=sys.stderr)
             raise SystemExit(2) from None

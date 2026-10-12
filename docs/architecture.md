@@ -1,4 +1,73 @@
-# Architecture through Phase 2
+# Current architecture
+
+Updated 2026-10-08. The modular monolith and Phase 2 storage schema are retained.
+The historical Phase 2 description below is preserved as a checkpoint record;
+its statements about missing later functionality apply to that checkpoint only.
+
+## Completion-stage flow
+
+Local CLI import → generic EDF reader → explicit dataset interpretation → immutable
+managed file and metadata catalog. Browser → thin API → RecordingService → bounded
+scientific reader/processing. Formal CLI → PrimaryCase → frozen protocol → scientific
+processing/samples/features → grouped scikit-learn evaluation → immutable artifacts.
+
+| Current module | Responsibility |
+| --- | --- |
+| `ingestion/waveform.py` | Generic bounded calibrated signal reads and display-only min/max envelope |
+| `processing.py` | Explicit offline reference/notch/band-pass/resampling with operation history |
+| `spectral.py` | Welch density, integrated powers, peak and discrete-bin entropy |
+| `samples.py` | Run-aware event samples, source indices, stable IDs and all-event exclusion ledger |
+| `features.py` | Explicit numeric-only statistics and channel-major log-power features |
+| `ml.py` | Participant partitions, leakage checks, training-only pipeline, metrics and coefficients |
+| `experiments.py` | One primary protocol's freeze, artifact publication, execution and replay |
+| `services.py` | Recording access/import orchestration, exploration guard and bounded result views |
+| `api/app.py`, `api/static/` | HTTP validation and local HTML/CSS/JS explorer/result UI |
+| `scripts/audit_cohort.py` | Explicit bounded acquisition and structural audit; no model execution |
+| `scripts/measure_case.py` | One explicitly requested stage in a fresh measured process |
+
+Scientific modules accept arrays/domain objects and return ordinary results; they
+do not import HTTP, SQL or application services. MNE remains behind generic readers;
+dataset meaning remains in `datasets/eegmmidb.py`. AST tests enforce current layer
+dependencies. `services.py` is broader than ingestion now, but no scientific algorithm
+is embedded there. `experiments.py` contains case-specific orchestration; there is no
+generic workflow engine, job queue or extra database abstraction.
+
+## Artifact and security additions
+
+`workspace/artifacts/cohort-audits/` contains unique JSON reports and progress journals.
+`workspace/experiments/primary/` contains protocol, one development record, one final
+access marker, one final record, and two numeric-only NPY feature matrices. Small
+run records are JSON; no experiment SQL tables or executable model pickles are needed.
+`workspace/artifacts/case-resources/` holds unique measurements and command output.
+`docs/evidence/` contains a shareable aggregate research summary, not raw recordings.
+
+The protocol is exclusively published before expanded-cohort model development.
+All 24/6 participant assignments, method settings, source hashes, scientific code
+hashes and numerical environment are checked on execution. A final-access marker
+locks repeat final evaluation even after a crash; recovery requires explicit review.
+Reproduction is a labelled replay of unchanged settings, not a new primary result.
+Run artifacts include package versions, Git revision/dirty state and source text,
+so an uncommitted implementation can still be identified. Hashes detect changes;
+they are not signatures or protection against the local owner.
+
+New HTTP routes are GET waveform, GET experiment list/detail and POST bounded
+analysis. No HTTP ingestion, training or persistent edit route exists. POST analysis
+requires matching scheme/hostname/port Origin, custom header, application/json and
+Content-Length <=8192. There are no CORS grants. CSP restricts assets to the app;
+untrusted strings use textContent. Raw paths never enter API parameters. Reserved
+participant signals are rejected by participant and byte identity before exploration.
+Metadata remains visible for structural auditing. The owner can bypass application
+guards by reading local files; this is a trusted single-user research environment.
+
+One-recording-at-a-time execution and display budgets bound ordinary work. Threaded
+API requests can still multiply resource use; there is no process-isolated hostile
+file parser or multi-user admission controller. Measured case-study peaks and current
+limits are in `research-report.md`. A process kill can leave an orphan blob/staging
+file or incomplete feature artifact. Never delete a final-access marker automatically.
+
+Alternatives, rationale and reversibility: `decisions/completion-architecture.md`.
+
+## Historical Phase 2 architecture
 
 This remains a local modular monolith. The supported launcher binds one Uvicorn
 process to 127.0.0.1. No accounts, cloud services, jobs, or frontend were introduced.

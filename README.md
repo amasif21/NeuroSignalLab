@@ -1,7 +1,7 @@
 # NeuroSignal Lab
 
 A research-oriented EEG signal-processing and machine-learning workbench under
-development. **Phases 1 and 2 (foundations, EDF ingestion and provenance) exist.** This is educational
+development. **The local classical-ML MVP and first frozen case study are implemented.** This is educational
 and research software, not a clinical diagnostic system or medical device.
 
 ## Current capabilities
@@ -13,12 +13,25 @@ and research software, not a clinical diagnostic system or medical device.
 - Local EDF/continuous EDF+ ingestion and source-preserving metadata inspection.
 - Separate EEGMMIDB participant/acquisition-run interpretation.
 - SHA-256 verification, managed copies, SQLite metadata and immutable selection snapshots.
-- Read-only recording/version APIs and an offline six-file audit.
+- A local browser explorer with bounded source waveforms and explicit processing.
+- Band-pass/notch filtering, optional common-average reference and antialias resampling.
+- Welch PSD, band powers, time statistics, spectral peak and entropy functions.
+- Traceable event samples, six log-power features, participant-aware evaluation.
+- An immutable primary experiment with baseline, Logistic Regression, coefficients,
+  prediction records, comparison views, JSON exports and source-to-prediction replay.
+- Separate six-file historical and 90-file cohort audits; tests never download data.
 
-There is no scientific processing, epoch construction,
-visualization, PSD/FFT, features, ML, evaluation, or experiment tracking yet.
-The planned first case study is EEGMMIDB left/right fist motor imagery across
-unseen participants remains provisional. Six files were inspected; full-cohort validation and later methodological approval remain outstanding.
+The first case study used **90 recordings from S001–S030**, acquisition runs
+04/08/12, with 24 development participants and six reserved final participants.
+It retained 1,350 three-second task epochs and six features. Final participant-mean
+balanced accuracy was **58.71% for Logistic Regression versus 50.00% for the prior
+baseline**; development five-fold grouped CV was 52.90%. This is modest evidence
+from six final participants, not full-cohort validation or proof of neural causation.
+No tuning or participant movement followed these outcomes.
+
+See the [research report](docs/research-report.md), [frozen evaluation specification](docs/evaluation-specification.md),
+[decision review](docs/final-decision-review.md), [interview guide](docs/interview-learning-guide.md)
+and [evidence-backed portfolio claims](docs/portfolio-evidence.md).
 
 ## Development setup (Windows PowerShell)
 
@@ -37,14 +50,17 @@ interpreter. No activation or PowerShell execution-policy change is necessary.
 Always use the virtual environment's Python for subsequent commands.
 
 `-e` installs the package in editable mode: edits under `src/` are reflected in
-the installed package. `[dev]` adds pytest and HTTPX2 (the current Starlette test-client
+the installed package. The formal case runner expects this editable Git checkout
+to capture source code and revision; standalone wheel-only experiment execution
+is not a supported packaging claim. `[dev]` adds pytest and HTTPX2 (the current Starlette test-client
 dependency), and psutil for resource measurements. The constraints file records the exact dependency versions verified
 for this phase. It is a Windows/Python 3.11 environment snapshot, not a universal
 cross-platform lock or a hash-verified supply-chain lock.
 
 The runtime dependencies are FastAPI, Pydantic/Starlette (directly used by the API),
-Uvicorn (the HTTP server), and MNE (EDF reading). MNE brings its required scientific
-dependencies, including NumPy/SciPy and matplotlib; no plotting feature is implemented.
+Uvicorn (the HTTP server), MNE (EDF reading), NumPy/SciPy (numerical algorithms),
+and scikit-learn (pipelines, grouped CV and classical models). The browser uses local
+HTML/CSS/JavaScript and SVG; no frontend framework or external CDN is required.
 SQLite uses the standard library. Keep build isolation enabled: the documented
 installation obtains the required build backend independently of an old setuptools
 bundled in a new virtual environment.
@@ -60,11 +76,11 @@ The supported launcher uses one process and binds to `127.0.0.1` only. Stop it w
 Ctrl+C. There is no automatic reload, remote binding option, or background job queue.
 HTTP hostnames are restricted to `127.0.0.1` and `localhost` (with an optional port).
 Other hosts receive Starlette's plain-text 400 response and a request ID header.
-This is hostname validation, not authentication or browser-origin validation.
-An origin policy must be designed before state-changing endpoints are introduced;
-none are implemented in Phase 2. Imports and version creation use the local CLI.
+This is hostname validation, not authentication. Analysis POST requests also require
+an exact same-origin header, a custom request header and bounded JSON content.
+Imports, snapshots and formal experiment execution remain explicit local CLI actions.
 
-Open <http://127.0.0.1:8000/api/v1/health> or query it:
+Open **<http://127.0.0.1:8000/>** for the workbench. The health endpoint is:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
@@ -77,8 +93,8 @@ Expected body:
 ```
 
 This reports API liveness only. It does not validate EEG data or claim scientific
-readiness. `/openapi.json` describes the API. `/`, `/docs`, and `/redoc` return 404:
-there is no frontend yet, and interactive docs are disabled to avoid their default
+readiness. `/openapi.json` describes the API. `/docs` and `/redoc` return 404:
+interactive API docs are disabled to avoid their default
 remote CDN dependencies. API requests require no internet access after installation.
 
 ## Operational configuration
@@ -147,7 +163,9 @@ protect already tracked files or secrets in arbitrary filenames: inspect `git st
 and any staged diff before committing. Deliberately adding future test data requires
 a small fixture, documented provenance/license, and an explicit ignore-rule exception.
 
-No later phase is authorized merely by completing Phase 2.
+The completion master prompt authorized the remaining MVP. Consequential scientific
+changes still require the user's approval. Nothing has been committed or pushed by
+this completion work.
 
 
 ## Import and inspect a recording
@@ -192,8 +210,72 @@ Start the server and inspect:
 - `GET /api/v1/recordings/{recording_id}` — metadata/provenance, including findings.
 - `GET /api/v1/dataset-versions/{version_id}` — frozen selection and manifest hash.
 
-There are no upload, source-path, raw-signal, editing or deletion HTTP endpoints.
+There are no upload, source-path, editing, deletion or model-training HTTP endpoints.
 Reading an empty catalog creates no workspace/database. Imports create storage lazily.
+
+## Explorer and analysis demo
+
+Select a recording, inspect source metadata and original annotations, choose channels
+and a short interval, then select **Inspect window**. Channels use independent
+vertical scales with explicit µV ranges. Display reduction retains min/max samples;
+its output must not be reused as uniformly sampled scientific data.
+
+Open **Exploratory processing and Welch PSD**, optionally enable band-pass filtering,
+set Welch segment/overlap, and calculate. Exported JSON includes source hash, sample
+indices, ordered processing, units and parameters. Window processing has different
+edge context from the primary full-recording pipeline. The API additionally exposes
+explicit notch, reference and resampling settings. Reserved participant waveforms
+and exploratory analyses remain blocked, including generic copies of their bytes.
+
+**Recorded case-study executions** compares baseline/model results within each
+evaluation stage, shows stored methods/coefficients, and exports complete records.
+CV and final-test scores are labelled separately. The app supports one immutable
+primary protocol, not an unrestricted model-search dashboard.
+
+## Frozen case study and reproduction
+
+The existing local primary result lives in ignored `workspace/experiments/primary/`.
+Do not delete/recreate it to tune the original result. Its protocol freezes source
+hashes, participants, methodology, code and numerical environment. Replay it with:
+
+```powershell
+.\.venv\Scripts\python.exe -m neurosignal_lab case-study reproduce
+```
+
+This rebuilds features from original EDF files, checks sample identity and numerical
+tolerance, and verifies both CV and final predictions. It does not replace results.
+An intentionally changed scientific implementation/environment fails the frozen
+protocol check. Use the recorded source snapshot and dependency versions for replay;
+`workspace/experiments/primary/source-checkpoint.zip` preserves exact execution
+source bytes and line endings, verified against the saved run hashes. Restore it
+only into a separate reproduction checkout when needed, preserving the original run.
+New outcome-informed methods require a separate exploratory study and user approval.
+
+To recreate the prespecified study in a **new, separate workspace** with the same
+verified source tree and manifest, first run the offline cohort audit, then these
+explicit stages. These are instructions for a fresh reproduction, not commands to
+rerun against the already completed primary directory:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/audit_cohort.py --workspace PATH_TO_NEW_WORKSPACE
+$env:NEUROSIGNAL_WORKSPACE = "PATH_TO_NEW_WORKSPACE"
+.\.venv\Scripts\python.exe -m neurosignal_lab case-study prepare --audit PATH_TO_COMPLETED_AUDIT_JSON
+.\.venv\Scripts\python.exe -m neurosignal_lab case-study development
+.\.venv\Scripts\python.exe -m neurosignal_lab case-study final
+.\.venv\Scripts\python.exe -m neurosignal_lab case-study reproduce
+```
+
+`audit_cohort.py` only inspects S001–S030 R04/R08/R12 and creates unique audit reports.
+Its optional `--acquire` explicitly downloads only missing allowlisted files, verifying
+the pinned published manifest; it is never invoked by tests. Keep acquisition within
+the user's authorized scope. No data are bundled in the repository. For fresh-process
+resource observations use `scripts/measure_case.py STAGE` instead of the corresponding
+case-study command; it runs that stage once and writes unique measurement artifacts.
+
+Current limits: one prespecified binary case, no deep learning, ICA, continuous/online
+BCI, independent FFT view, clinical inference, multi-user deployment or general
+hyperparameter search. EDF variants/mixed-rate display limitations remain documented
+in Phase 2 methodology. Six held-out people cannot establish population reliability.
 
 ## Reproduce the Phase 2 audit
 

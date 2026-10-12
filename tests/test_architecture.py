@@ -10,7 +10,7 @@ import neurosignal_lab
 import pytest
 
 PACKAGE = Path(neurosignal_lab.__file__).parent
-SCIENCE = {"domain", "ingestion", "datasets", "processing", "spectral", "features", "ml"}
+SCIENCE = {"domain", "ingestion", "datasets", "processing", "spectral", "features", "samples", "ml"}
 WEB = {"fastapi", "starlette", "pydantic", "uvicorn"}
 DATABASE = {"sqlite3", "sqlalchemy", "sqlmodel"}
 

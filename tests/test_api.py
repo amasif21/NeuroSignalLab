@@ -33,7 +33,7 @@ def test_health_and_lifespan(app, caplog):
             "status": "ok", "name": "NeuroSignal Lab", "version": version("neurosignal-lab")
         }
         assert response.status_code == 200
-        assert "starting (Phase 2)" in caplog.text
+        assert "NeuroSignal Lab starting" in caplog.text
         assert "NeuroSignal Lab stopped" in caplog.text
         assert response.headers["x-request-id"] in caplog.text
 
@@ -54,11 +54,14 @@ def test_only_current_capability_is_documented(app):
     assert set(response.json()["paths"]) == {
         "/api/v1/health", "/api/v1/recordings", "/api/v1/recordings/{recording_id}",
         "/api/v1/dataset-versions/{version_id}",
+        "/api/v1/recordings/{recording_id}/waveform",
+        "/api/v1/recordings/{recording_id}/analysis",
+        "/api/v1/experiments", "/api/v1/experiments/{experiment_id}",
     }
     assert response.json()["info"]["version"] == version("neurosignal-lab")
 
 
-@pytest.mark.parametrize("path", ["/", "/docs", "/redoc", "/api/v1/signals", "/missing"])
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/api/v1/signals", "/missing"])
 def test_unimplemented_routes_return_safe_404(app, path):
     with TestClient(app, base_url="http://127.0.0.1") as client:
         assert_error(client.get(path), 404, "http_404")

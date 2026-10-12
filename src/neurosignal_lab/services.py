@@ -64,6 +64,101 @@ class RecordingService:
     def get_version(self, version_id: str) -> dict | None:
         return self.catalog.get_version(version_id)
 
+    def waveform(self, recording_id: str, channels: list[int], start: float, stop: float) -> dict | None:
+        from neurosignal_lab.ingestion.waveform import read_waveform
+
+        record = self.get_recording(recording_id)
+        if record is None:
+            return None
+        self.ensure_explorable(record)
+        checksum = record["provenance"]["sha256"]
+        if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+            raise IngestionError("Invalid managed recording checksum.")
+        path = self.catalog.path("recordings", "managed", checksum + ".edf")
+        if sha256_file(path) != checksum:
+            raise IngestionError("Managed recording failed its integrity check.")
+        return {"recording_id": recording_id, "sha256": checksum,
+                **read_waveform(path, channels, start, stop, read_limits=self.limits)}
+
+    def ensure_explorable(self,record):
+        protocol_path=self.catalog.path("experiments","primary","protocol.json")
+        if protocol_path.exists():
+            protocol=json.loads(protocol_path.read_text(encoding="utf-8"))
+            identity=record.get("dataset_identity") or {}
+            reserved=set(protocol["assignment"]["final_test"])
+            reserved_hashes={source["sha256"] for source in protocol["sources"]
+                             if source["participant_id"] in reserved}
+            if (identity.get("participant_id") in reserved
+                    or record["provenance"]["sha256"] in reserved_hashes):
+                raise IngestionError("Reserved participant signals are not available for exploratory analysis.")
+
+    def get_experiment(self,experiment_id):
+        if experiment_id not in {"primary-development","primary-final"}:
+            return None
+        name=experiment_id.removeprefix("primary-")+".json"
+        path=self.catalog.path("experiments","primary",name)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def list_experiments(self):
+        result=[]
+        for identity in ("primary-development","primary-final"):
+            record=self.get_experiment(identity)
+            if record is None:
+                continue
+            folds=record.get("folds",[record.get("evaluation")])
+            metrics={}
+            for model in ("dummy_prior","logistic_regression"):
+                participant_scores={p:s for fold in folds for p,s in fold["models"][model]["metrics"]["participant_balanced_accuracy"].items()}
+                metrics[model]={"participant_mean_balanced_accuracy":sum(participant_scores.values())/len(participant_scores),
+                                "participant_scores":participant_scores,
+                                "warnings":[w for fold in folds for w in fold["models"][model]["warnings"]]}
+            result.append({"id":identity,"stage":record["stage"],"protocol_sha256":record["protocol_sha256"],
+                           "dataset_snapshot":record["lineage"]["dataset_snapshot"]["version_id"],
+                           "sample_count":len(record["lineage"]["samples"]),"feature_names":record["lineage"]["feature_names"],
+                           "finished_at":record["finished_at"],"metrics":metrics})
+        return result
+
+    def analysis(self,recording_id,channels,start,stop,processing,welch):
+        from neurosignal_lab.ingestion.waveform import read_signal_window,display_points
+        from neurosignal_lab.processing import ProcessingConfig,process_signal
+        from neurosignal_lab.spectral import WelchConfig,welch_psd,spectral_summary
+        from neurosignal_lab.features import time_features
+
+        record=self.get_recording(recording_id)
+        if record is None:
+            return None
+        self.ensure_explorable(record)
+        checksum=record["provenance"]["sha256"]
+        if not re.fullmatch(r"[0-9a-f]{64}",checksum):
+            raise IngestionError("Invalid managed recording checksum.")
+        path=self.catalog.path("recordings","managed",checksum+".edf")
+        if sha256_file(path)!=checksum:
+            raise IngestionError("Managed recording failed its integrity check.")
+        metadata,first,last,source=read_signal_window(path,channels,start,stop,read_limits=self.limits)
+        processed,fs,history=process_signal(source,metadata.reader_sampling_hz,ProcessingConfig(**processing))
+        frequency,density=welch_psd(processed,fs,WelchConfig(**welch))
+        # All-zero signals have no defined peak/entropy: make that visible.
+        summaries=[]
+        for row in density:
+            if row.sum()==0:
+                summaries.append({"dominant_hz":None,"normalized_entropy":None,"reason":"zero_power"})
+            else:
+                summary=spectral_summary(frequency,row[None],float(frequency[0]),float(frequency[-1]))
+                summaries.append({k:float(v[0]) for k,v in summary.items()})
+        statistics=time_features(processed,fs)
+        traces=[]
+        for i,row in enumerate(processed):
+            points=display_points(row,2000)
+            traces.append({"original_label":metadata.channels[channels[i]].original_label,
+                           "times_seconds":(first/metadata.reader_sampling_hz+points/fs).tolist(),
+                           "values_volts":row[points].tolist(),"psd_volts_squared_per_hz":density[i].tolist(),
+                           "time_features":{k:float(v[i]) for k,v in statistics.items()},"spectral_summary":summaries[i]})
+        return {"recording_id":recording_id,"source_sha256":checksum,"source_first_sample":first,
+                "source_stop_sample_exclusive":last,"processing":history,"welch":welch,
+                "frequency_hz":frequency.tolist(),"frequency_bin_spacing_hz":float(frequency[1]-frequency[0]),
+                "traces":traces,"scope":"exploratory selected-window processing; filter edges use this window only",
+                "not_primary_experiment":True,"source_reference":metadata.reference}
+
     def import_edf(self, source: Path, *, dataset: str | None = None,
                    source_reference: str | None = None, manifest: Path | None = None,
                    manifest_entry: str | None = None, manifest_reference: str | None = None) -> ImportedRecording:

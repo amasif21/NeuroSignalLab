@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "neurosignal-lab"
 version = "0.1.0"
-description = "Local educational and research EEG workbench — EDF ingestion and provenance"
+description = "Local EEG research workbench with provenance and participant-aware classical ML"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -14,6 +14,9 @@ dependencies = [
     "starlette>=1.7,<2",
     "uvicorn>=0.30,<1",
     "mne>=1.13.2,<2",
+    "numpy>=2.0,<3",
+    "scipy>=1.14,<2",
+    "scikit-learn>=1.7,<2",
 ]
 
 [project.optional-dependencies]
@@ -28,6 +31,9 @@ neurosignal-lab = "neurosignal_lab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+neurosignal_lab = ["api/static/*.html", "api/static/*.css", "api/static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
