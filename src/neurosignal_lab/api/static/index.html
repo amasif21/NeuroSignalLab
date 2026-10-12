@@ -36,7 +36,16 @@
 <div class="table-scroll"><table><thead><tr><th>Index</th><th>Onset (s)</th><th>Duration (s)</th><th>Source text</th><th>Documented interpretation</th></tr></thead><tbody id="events"></tbody></table></div>
 </section>
 </main>
-<section class="experiment-section"><h2>Recorded case-study executions</h2><p>Development validation and the reserved final test answer different evaluation questions. These are not interchangeable leaderboard scores.</p>
-<button id="refresh-experiments" type="button">Refresh experiment records</button><div id="experiments"></div></section>
+<section class="experiment-section" id="case-study" aria-labelledby="case-study-title">
+<div class="results-header"><div><p class="eyebrow">NEUROSIGNAL LAB / RECORDED EVIDENCE</p>
+<h2 id="case-study-title">Recorded case-study executions</h2>
+<p>Left vs. right fist imagery · generalization to unseen participants</p></div>
+<button id="refresh-experiments" type="button">Refresh experiment records</button></div>
+<p class="result-metric-note"><strong>Participant-mean balanced accuracy</strong> averages left/right recall within each participant, then gives each participant equal weight. It is not ordinary accuracy.</p>
+<p class="result-stage-note">Development cross-validation and the reserved final test are different evaluation stages, not interchangeable leaderboard scores.</p>
+<p id="experiment-status" role="status" aria-live="polite"></p>
+<div id="experiments" class="result-grid"></div>
+<p id="experiment-limitations" class="result-limitations">Convenience-cohort results with a small final cohort do not establish clinical reliability.</p>
+</section>
 <footer>Educational and research use. Not a diagnostic system or medical device. Reference and montage remain unknown unless established by source evidence.</footer>
 </body></html>

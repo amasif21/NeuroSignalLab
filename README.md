@@ -4,6 +4,34 @@ A research-oriented EEG signal-processing and machine-learning workbench under
 development. **The local classical-ML MVP and first frozen case study are implemented.** This is educational
 and research software, not a clinical diagnostic system or medical device.
 
+## Application Preview
+
+NeuroSignal Lab provides a local research interface for exploring real EEG recordings, applying signal-processing methods, and reviewing reproducible machine-learning experiments.
+
+### EEG Recording Explorer
+
+![NeuroSignal Lab application overview](docs/images/application-overview.png)
+
+*The local workbench supports recording selection, channel inspection, and exploration of verified EEG source data.*
+
+### EEG Waveform Visualization
+
+![Original EEG waveforms](docs/images/waveform-explorer.png)
+
+*Unfiltered EEG voltage signals from three scalp channels, displayed over a selected recording interval.*
+
+### EEG Signal Processing
+
+![Band-pass filtered EEG waveforms](docs/images/frequency-analysis.png)
+
+*Exploratory EEG processing using an 8–30 Hz band-pass filter, demonstrating how selected frequency components can be isolated for analysis.*
+
+### Machine-Learning Results
+
+![NeuroSignal Lab machine-learning results dashboard](docs/images/experiment-results.png)
+
+*Comparison of the dummy baseline and Logistic Regression model using participant-mean balanced accuracy. The model achieved 52.90% during development cross-validation and 58.71% on six reserved participants, compared with a 50.00% baseline. These modest results do not establish clinical reliability.*
+
 ## Current capabilities
 
 - Installable Python package and a local FastAPI application.
@@ -131,6 +159,10 @@ enable FastAPI's traceback responses. No log files are created automatically.
 
 ## Tests
 
+Install Node.js on PATH to include the frontend rendering contract test (no npm
+packages are needed). Without Node, pytest explicitly skips that test. Check the
+browser script's syntax with `node --check src/neurosignal_lab/api/static/app.js`.
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
@@ -228,8 +260,11 @@ explicit notch, reference and resampling settings. Reserved participant waveform
 and exploratory analyses remain blocked, including generic copies of their bytes.
 
 **Recorded case-study executions** compares baseline/model results within each
-evaluation stage, shows stored methods/coefficients, and exports complete records.
-CV and final-test scores are labelled separately. The app supports one immutable
+evaluation stage using metric cards and a shared 0–100% bar-chart scale. Counts
+come from saved sample and dataset manifests. Participant-mean balanced accuracy
+is explicitly distinguished from ordinary accuracy. Methods, coefficients,
+provenance and full JSON are available in collapsed sections, with complete-record
+exports. CV and final-test scores are labelled separately. The app supports one immutable
 primary protocol, not an unrestricted model-search dashboard.
 
 ## Frozen case study and reproduction
